@@ -49,6 +49,35 @@ function render(){nav();if(tab==='location'||tab==='pv')renderDocs();else if(tab
 function modal(markup,setup){$('dialogBody').innerHTML=markup;if(!dialog.open)dialog.showModal();on('modalClose',()=>dialog.close());if(setup)setup()}
 function available(){return stock?E.recetteStock(stock).filter(x=>x.free):[]}
 function stockNotice(){return stock?'<span class="badge ok">'+available().length+' matériels libres</span> <small>'+esc(state.stockName)+'</small>':'<span class="badge warn">Classeur général non chargé</span>'}
+
+function pvHasSignature(d){return d.status==='Signé'||Object.keys(d.signatures||{}).length>0}
+function pvCoordinates(d){return E.recetteSiteCoordinates(state.catalog.sites,d.site)}
+function pvCoordinatesNotice(d){
+ const result=pvCoordinates(d),incomplete=['address','cp','city'].some(k=>!E.normalize(d.site[k]));
+ let notes=[];
+ if(result.codeMismatch)notes.push('Correspondance par nom exact : le code du répertoire '+result.match.code+' diffère du code de la commande '+d.site.code+'. Le code de la commande est conservé. Vérifie le site.');
+ else if(result.nameMismatch)notes.push('Correspondance par code : le nom du répertoire (« '+result.match.name+' ») diffère de celui de la commande. Vérifie le site.');
+ if(incomplete&&result.issue)notes.push(result.issue==='missing'?'Adresse non trouvée : sélectionne le bon établissement ou importe le répertoire des adresses dans Fichiers et sauvegardes.':result.issue==='address-conflict'?'Les coordonnées saisies diffèrent du répertoire. Vérifie-les manuellement.':'Plusieurs correspondances ou codes contradictoires : choisis le bon établissement manuellement.');
+ else if(result.changed.length){
+  notes.push(pvHasSignature(d)?'Des coordonnées peuvent être complétées depuis le répertoire. Ce PV contient une signature : toute modification nécessitera une nouvelle signature.':'Des coordonnées manquantes sont disponibles dans le répertoire.');
+ }else if(incomplete)notes.push('Adresse incomplète dans le répertoire : vérifie ou complète les champs manuellement.');
+ if(!notes.length)return '';
+ return '<div class="notice warn">'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+(result.changed.length?button('Compléter les coordonnées','pvFillAddress'):'')+'</div>';
+}
+function applyPVCoordinates(d,explicit=false){
+ const result=pvCoordinates(d);
+ if(!result.changed.length)return false;
+ const signed=pvHasSignature(d);
+ if(signed&&(!explicit||!confirm('Compléter les coordonnées de ce PV signé ? Ses signatures seront effacées et devront être refaites.')))return false;
+ d.site={...d.site,...result.site};
+ if(signed){d.signatures={};d.status='Brouillon';}
+ schedule();return true;
+}
+function openExistingPV(d){
+ if(busy)return;
+ applyPVCoordinates(d,false);
+ pvActive=d.id;if(tab==='pv')render();else setTab('pv');
+}
 function renderDocs(){
  const isPV=tab==='pv',list=isPV?state.pvs:state.requests,d=current(),q=search.toLowerCase(),visible=list.filter(x=>[x.order,x.site.name,x.status].join(' ').toLowerCase().includes(q));
  let top='<div class="row between"><div><h2>'+(isPV?'PV de recette':'Demandes de location')+'</h2><p class="muted">'+(isPV?'Préparer et signer le procès-verbal à partir d’une commande.':'Préparer la demande, suivre sa validation et réserver le stock.')+'</p></div>'+button(isPV?'Créer un PV':'Nouvelle demande','newDoc','primary')+'</div>';
@@ -61,6 +90,7 @@ function renderDocs(){
  let form='<section class="card"><div class="row between"><h3>'+esc(d.order||'Nouvelle commande')+'</h3><span class="badge '+(d.confirmed||d.status==='Signé'?'ok':'')+'">'+esc(d.status)+'</span></div>';
  if(frozen)form+='<div class="notice">Demande validée : les quantités demandées restent verrouillées. En cas de manque, complète la réservation dans le suivi interne.</div>';
  if(isPV&&d.stockInfo?.length)form+='<div class="notice warn">La sortie de stock correspond à la réservation. Vérifie les quantités réellement installées et la date d’installation avant signature.</div>';
+ if(isPV)form+=pvCoordinatesNotice(d);
 
  form+='<div class="grid">'+input('Référence SPIE / commande','order',d.order,'text',dis+' maxlength="100" placeholder="AF-27-001"')+input(isPV?'Date de fin d’installation':'Date de la demande',isPV?'installDate':'date',isPV?d.installDate:d.date,'date',dis)+select('Établissement (répertoire local)','siteid',siteSelected,siteOpts,dis)+'<div></div>'+input('Code établissement','site.code',d.site.code,'text',dis)+input('Nom de l’établissement','site.name',d.site.name,'text',dis)+'<div class="wide">'+input('Adresse','site.address',d.site.address,'text',dis)+'</div>'+input('Code postal','site.cp',d.site.cp,'text',dis)+input('Ville','site.city',d.site.city,'text',dis)+input('Demandeur','site.demandeur',d.site.demandeur,'text',dis)+input('Téléphone','site.tel',d.site.tel,'tel',dis)+input('Directeur d’établissement','site.directeur',d.site.directeur,'text',dis)+input('Fax','site.fax',d.site.fax,'tel',dis)+'</div>';
  form+='<h3 style="margin-top:16px">Nature de la demande</h3>'+['Nouveau matériel','Remplacement d’un matériel en fin de location','Remplacement d’un matériel hors location'].map((l,i)=>'<label class="check"><input type="checkbox" data-nature="'+i+'" '+(d.nature[i]?'checked':'')+' '+dis+'>'+l+'</label>').join('')+area('Expression des besoins','needs',d.needs,dis+' maxlength="3000"')+'</section>';
@@ -73,7 +103,7 @@ function renderDocs(){
  form+='<section class="card"><div class="row between">'+button('Enregistrer localement','saveDoc','primary')+button('Supprimer ce brouillon','deleteDoc','danger',frozen||d.status==='Signé')+'</div></section>';
  html(top+form);bindDocTop(isPV);bindDoc(d,isPV,frozen);updateFolder();
 }
-function bindDocTop(isPV){bindOpenDocBak();on('newDoc',()=>{if(busy)return;if(!isPV)newRequest();else{let d=newDoc();state.pvs.unshift(d);pvActive=d.id;render();schedule()}});bind('#docSearch',el=>{search=el.value;render()});bind('#docSelect',el=>{if(isPV)pvActive=el.value;else active=el.value;plan=null;render()});on('lookup',()=>lookupPV($('lookupOrder').value));}
+function bindDocTop(isPV){bindOpenDocBak();on('newDoc',()=>{if(busy)return;if(!isPV)newRequest();else{let d=newDoc();state.pvs.unshift(d);pvActive=d.id;render();schedule()}});bind('#docSearch',el=>{search=el.value;render()});bind('#docSelect',el=>{if(isPV){let d=state.pvs.find(x=>x.id===el.value);if(d){openExistingPV(d);return}pvActive=el.value}else active=el.value;plan=null;render()});on('lookup',()=>lookupPV($('lookupOrder').value));}
 function lineSection(d,k,isPV,frozen){
  let opts=state.catalog[k],lines=d.items[k],dis=frozen?'disabled':'';
  let h='<section class="card"><h3>'+kindLabel[k]+'</h3>';
@@ -135,6 +165,7 @@ function bindDoc(d,isPV,frozen){
  on('licenses',()=>{let n=d.items.materiels.filter(x=>/^(ordinateur|portable)$/i.test(x.type||'')).reduce((a,l)=>a+P.qty(l.qty),0);if(!n)throw Error('Aucun ordinateur ou portable reconnu dans le catalogue.');if(!state.catalog.logiciels.length)throw Error('Importe le catalogue logiciels.');if(!confirm('Proposer les licences pour '+n+' ordinateurs ? Les lignes présentes ne sont pas dupliquées.'))return;for(let x of state.catalog.logiciels){if(!d.items.logiciels.some(l=>E.normalize(l.ref)===E.normalize(x.ref)))d.items.logiciels.push({...copy(x),id:uid(),qty:n})}touch(d);render()});
  bind('[data-sign]',el=>{if(!busy)sign(d,el.dataset.sign)},'click');
  bind('[data-clearsign]',el=>{if(busy)return;if(confirm('Effacer cette signature ?')){delete d.signatures[el.dataset.clearsign];if(isPV)d.status='Brouillon';schedule();render()}},'click');
+ if(isPV)on('pvFillAddress',()=>{if(busy)return;if(applyPVCoordinates(d,true)){render();msg('Coordonnées complétées. Vérifie le site avant signature.')}});
  on('preview',()=>action(()=>preview(d,isPV?'pv':'location')));
  on('directPDF',()=>action(()=>directPDF(d,isPV?'pv':'location')));
  on('clientMail',()=>clientMail(d,isPV?'pv':'location'));
@@ -181,19 +212,27 @@ async function reserve(d){return action(async()=>{
 }
 function lookupPV(order){order=String(order).trim().toUpperCase();if(!order)throw Error('Renseigne le numéro de commande.');let d=state.requests.find(x=>E.normalize(x.order)===E.normalize(order));return createPV(order,d)}
 async function createPV(order,request){
- let existing=state.pvs.find(x=>E.normalize(x.order)===E.normalize(order));if(existing){pvActive=existing.id;setTab('pv');return}
+ if(busy)return;let existing=state.pvs.find(x=>E.normalize(x.order)===E.normalize(order));if(existing){openExistingPV(existing);return}
  if(request?.confirmed&&request.reserved.length){if(!stock)throw Error('Importe la dernière copie du classeur pour préparer le PV de cette réservation.');E.recetteCheckExisting(stock,request.site.code,order,request.reserved)}
  let hit=stock?E.recetteCommand(stock,order):[];if(!hit.length&&!request)throw Error('Commande introuvable. Importe le dernier classeur général.');if(hit.length&&new Set(hit.map(x=>E.normalize(x.code))).size!==1)throw Error('Plusieurs établissements pour cette commande : vérifier le classeur.');
  let d=newDoc();d.order=order;
  if(request){d.site=copy(request.site);d.nature=copy(request.nature);d.needs=request.needs;d.items=copy(request.items);if(request.confirmed&&numPending(request)&&!hit.length)throw Error('Aucun matériel réservé trouvé dans le classeur. Vérifie la dernière copie.');}
  if(hit.length){
- const code=hit[0].code;let sites=state.catalog.sites.filter(x=>E.normalize(x.code)===E.normalize(code));if(!request)d.site=sites.length===1?copy(sites[0]):{...blankSite(),code,name:hit[0].site};
+ const code=hit[0].code,names=[...new Map(hit.filter(x=>E.normalize(x.site)).map(x=>[E.normalize(x.site),x.site])).values()];
+ if(!request){
+  if(names.length>1)throw Error('Plusieurs noms d’établissement pour cette commande : vérifie les lignes du classeur avant de préparer le PV.');
+  d.site={...blankSite(),code,name:names[0]||''};
+ }else if(E.normalize(d.site.code)===E.normalize(code)||!E.normalize(d.site.code)){
+  if(!E.normalize(d.site.code))d.site.code=code;
+  if(!E.normalize(d.site.name)&&names.length===1)d.site.name=names[0];
+ }
  const groups=new Map();for(let x of hit){let key=E.strictModel(x.model);if(!groups.has(key))groups.set(key,{sample:x,qty:0});groups.get(key).qty++}
  let actual=[];for(let {sample:x,qty} of groups.values()){let c=state.catalog.materiels.find(a=>E.strictModel(a.model)===E.strictModel(x.model));let req=request?.items.materiels.find(a=>E.strictModel(a.model)===E.strictModel(x.model));actual.push({id:uid(),designation:req?.designation||c?.designation||x.model,ref:req?.ref||c?.ref||x.ref,model:x.model,qty})}
  // Les articles non suivis en stock peuvent être présents dans la demande.
  d.items.materiels=actual.concat(request?request.items.materiels.filter(x=>!x.reserve).map(copy):[]);d.stockInfo=hit.map(x=>({asei:x.asei,model:x.model,sortie:!!x.outDate}));
  msg('La sortie de stock correspond à la réservation : vérifie les quantités réellement installées.');
  }
+ d.site=E.recetteSiteCoordinates(state.catalog.sites,d.site).site;
  d.signatures={};d.status='Brouillon';state.pvs.unshift(d);pvActive=d.id;setTab('pv');schedule();
 }
 function sign(d,key){
@@ -289,11 +328,23 @@ function clientMail(d,kind){
 function clientMailReview(draft,name,bytes,count){
  let exported=false;
  const share=native&&typeof NativeRecette.shareClientPdf==='function';
- modal('<div class="row between"><h3>Vérifier le mail client</h3>'+button('Fermer','modalClose')+'</div><p><strong>PDF :</strong> '+esc(name)+' · '+count+' page(s)</p><p><strong>À :</strong> '+esc(draft.to.join('; '))+'<br><strong>Cc :</strong> '+esc(draft.cc.join('; ')||'Aucune')+'<br><strong>Objet :</strong> '+esc(draft.subject)+'</p><label>Message<textarea id="clientBody" rows="7" maxlength="4000">'+esc(draft.body)+'</textarea></label><p class="notice warn">Vérifie les adresses et le PDF avant d’envoyer. Aucun envoi automatique : tu confirmeras toi-même dans la messagerie.</p>'+(share?'<div class="row">'+button('Partager le PDF par messagerie','clientShare','primary')+'</div><p class="muted">Sur Android, choisis Outlook ou une autre messagerie. Vérifie que le PDF et tous les destinataires sont bien présents.</p>':'')+'<div class="row">'+button('Enregistrer le PDF à joindre','clientSave',share?'':'primary')+button('Ouvrir Outlook Web','clientOutlook','',true)+'</div><p id="clientExportStatus" class="muted">Pour Outlook Web, enregistre d’abord le PDF puis ajoute-le manuellement en pièce jointe.</p>',()=>{
+ modal('<div class="row between"><h3>Vérifier le mail client</h3>'+button('Fermer','modalClose')+'</div><p><strong>PDF :</strong> '+esc(name)+' · '+count+' page(s)</p><label>À<textarea id="clientReviewTo" rows="2" readonly>'+esc(draft.to.join('; '))+'</textarea></label><div class="row">'+button('Copier les destinataires','clientCopyTo')+'</div><label>Cc<textarea id="clientReviewCc" rows="1" readonly>'+esc(draft.cc.join('; '))+'</textarea></label><div class="row">'+button('Copier la Cc','clientCopyCc','',!draft.cc.length)+'</div><label>Objet<input id="clientReviewSubject" readonly value="'+esc(draft.subject)+'"></label><div class="row">'+button('Copier l’objet','clientCopySubject')+'</div><label>Message<textarea id="clientBody" rows="7" maxlength="4000">'+esc(draft.body)+'</textarea></label><div class="row">'+button('Copier le message','clientCopyBody')+'</div><p class="notice warn">Vérifie les adresses et le PDF avant d’envoyer. Aucun envoi automatique : tu confirmeras toi-même dans la messagerie.</p>'+(share?'<div class="row">'+button('Partager le PDF par messagerie','clientShare','primary')+'</div><p class="muted">Sur Android, utilise uniquement la messagerie professionnelle autorisée. Vérifie la pièce jointe, les destinataires, la Cc et le texte.</p>':'')+'<div class="row">'+button('Enregistrer le PDF à joindre','clientSave',share?'':'primary')+button(native?'Ouvrir Outlook Web dans Chrome':'Ouvrir Outlook Web','clientOutlook','',true)+'</div><p id="clientExportStatus" class="muted">Pour Outlook Web, enregistre d’abord le PDF puis ajoute-le manuellement en pièce jointe. Si un champ n’est pas repris, copie-le ici. Si Exchange est bloqué par SPIE, utilise un appareil ou un accès professionnel autorisé.</p>',()=>{
   const body=()=>{const v=$('clientBody').value;if(v.length>4000)throw Error('Message trop long.');return v};
+  // Copie volontaire d'un seul champ. Aucun envoi ni changement de compte.
+  async function copyField(id){
+   const el=$(id),value=el.value;
+   if(!value)return;
+   if(native&&typeof NativeRecette.copyClientField==='function'){NativeRecette.copyClientField(value);return}
+   try{if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('Presse-papiers indisponible');await navigator.clipboard.writeText(value);msg('Champ copié. Colle-le dans la messagerie professionnelle.');}
+   catch{el.focus();el.select();msg('Sélection effectuée. Utilise la commande Copier de ton appareil.');}
+  }
+  on('clientCopyTo',()=>copyField('clientReviewTo'));
+  on('clientCopyCc',()=>copyField('clientReviewCc'));
+  on('clientCopySubject',()=>copyField('clientReviewSubject'));
+  on('clientCopyBody',()=>copyField('clientBody'));
   on('clientSave',()=>action(async()=>{
    const control=$('clientSave');control.disabled=true;
-   try{let saved=await exportFile(name,bytes,'application/pdf');if(dialog.open&&$('clientSave')===control){exported=true;$('clientOutlook').disabled=false;$('clientExportStatus').textContent=(typeof saved==='string'?saved:'Téléchargement proposé : '+name)+'. Vérifie le fichier, puis joins-le dans Outlook Web.'}}
+   try{let saved=await exportFile(name,bytes,'application/pdf');if(dialog.open&&$('clientSave')===control){exported=true;$('clientOutlook').disabled=false;$('clientExportStatus').textContent=(typeof saved==='string'?saved:'Téléchargement proposé : '+name)+'. Vérifie le fichier, joins-le dans Outlook Web et vérifie À, Cc, objet et message. Les boutons Copier sont disponibles si un champ manque.'}}
    finally{control.disabled=false}
   }));
   on('clientOutlook',()=>{if(!exported)return;const m={...draft,body:body()},url=U.outlookUrl(m);if(url.length>12000)throw Error('Message ou liste d’adresses trop longue pour Outlook Web. Réduis le texte.');if(native){if(typeof NativeRecette.clientOutlook!=='function')throw Error('Installe la nouvelle version Android.');NativeRecette.clientOutlook(JSON.stringify(m.to),JSON.stringify(m.cc),m.subject,m.body)}else window.open(url,'_blank','noopener,noreferrer')});
@@ -301,6 +352,7 @@ function clientMailReview(draft,name,bytes,count){
  });
 }
 window.nativeRecetteClientMail=(ok,s)=>{if($('clientShare'))$('clientShare').disabled=false;msg(s,!ok)};
+window.nativeRecetteClientCopy=(ok,s)=>msg(s,!ok);
 
 function renderFiles(){
  let counts=state.catalog;html('<h2>Fichiers et sauvegardes</h2><p class="muted">Toutes les données de travail restent sur cet appareil.</p><section class="card"><h3>Classeur catalogues et établissements</h3><p class="muted">Importe « pv recette et demande loc.xlsx ». Les onglets sont reconnus par leur intitulé, et les antennes conservent leur code.</p><div class="file"><input id="catalogFile" type="file" accept=".xlsx"></div><p>'+esc(state.catalogName||'Non configuré')+' · '+counts.sites.length+' sites · '+counts.materiels.length+' matériels · '+counts.logiciels.length+' logiciels · '+counts.prestations.length+' prestations</p><p class="notice warn">Les tarifs et coordonnées importés sont à contrôler ; le fichier source n’est jamais modifié.</p><details><summary>Importer / actualiser les adresses depuis un fichier séparé</summary><p class="muted">« adresse et tel etab.xlsx » · mise à jour par code et nom exacts, les contacts et les anciennes entrées sont conservés.</p><input id="addressFile" type="file" accept=".xlsx"><p class="muted">'+esc(state.addressName||'Non configuré')+'</p></details></section><section class="card"><h3>Classeur général de stock</h3><p class="muted">Choisis la dernière copie actualisée, contenant toutes les entrées, sorties et réservations des autres applications.</p><div class="file"><input id="stockFile" type="file" accept=".xlsx"></div><div class="row">'+stockNotice()+'</div><div class="row">'+button('Exporter la copie locale actuelle','copyStock','primary',!stock)+'</div><p class="notice warn">Ne réserve pas simultanément depuis plusieurs appareils ou plusieurs applications. Après chaque opération, utilise la dernière copie exportée dans Entrées de stock et dans cette application.</p></section><section class="card"><h3>Dossier des exports</h3><p id="folderStatus">Chargement…</p><div class="row">'+button('Choisir / modifier','folderPick')+button('Réautoriser','folderAuthorize')+button('Oublier','folderForget')+'</div><small>Dossier réservé aux PDF et aux fichiers Excel. Les sauvegardes ont leur propre dossier ci-dessous.</small></section>'+clientDirectorySection()+'<section class="card"><h3>Mail de réservation</h3><label>Destinataire par défaut<input id="recipient" type="email" value="'+esc(state.recipient)+'"></label>'+button('Enregistrer le destinataire','saveRecipient','primary')+'<p class="muted">Le mail est préparé, jamais envoyé automatiquement. L’Excel exporté doit être joint manuellement dans Outlook.</p></section><section class="card"><h3>Dossier des sauvegardes</h3><p id="backupFolderStatus">Chargement…</p><div class="row">'+button('Choisir / modifier le dossier','backupFolderPick')+button('Réautoriser','backupFolderAuthorize')+button('Oublier','backupFolderForget')+'</div><small>Ce dossier est utilisé pour les fichiers individuels .bak et les sauvegardes complètes .aseibak, indépendamment des PDF et Excel. Sans dossier, enregistrement manuel ou téléchargement selon le navigateur.</small></section><section class="card"><h3>Documents individuels</h3><div class="row">'+button('Ouvrir un document (.bak)','openDocBak')+'<input id="docBakFile" type="file" accept=".bak,application/octet-stream" hidden></div></section><section class="card"><h3>Sauvegarde complète chiffrée</h3><p>Les catalogues, demandes, PV, signatures, répertoire clients et copie locale du stock sont inclus. Ce fichier .aseibak est distinct des documents .bak. Conserve le mot de passe séparément.</p><div class="row">'+button('Créer une sauvegarde (.aseibak)','backup','primary')+'</div><label>Restaurer une sauvegarde<input id="restoreFile" type="file" accept=".aseibak"></label></section><section class="card"><h3>Historique local</h3>'+ (state.history.length?'<div class="scroll"><table><thead><tr><th>Date</th><th>Opération</th></tr></thead><tbody>'+state.history.map(h=>'<tr><td>'+esc(new Date(h.at).toLocaleString('fr-FR'))+'</td><td>'+esc(h.text)+'</td></tr>').join('')+'</tbody></table></div>':'<p>Aucune opération.</p>')+'</section>');

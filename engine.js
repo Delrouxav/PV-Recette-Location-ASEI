@@ -426,6 +426,45 @@ async function recetteAddresses(raw){
  for(const r of [...sh.rows.keys()].filter(n=>n>1).sort((a,b)=>a-b)){let [id,name,address,cp,city,tel]=[1,2,3,4,5,6].map(c=>stringValue(sh.val(r,c)));if(id)code=id;if(code&&name)sites.push({id:'adresse'+r,code,name,address,cp,city,tel,ad:'',fax:'',demandeur:'',directeur:''});}
  return sites;
 }
+
+// Recherche de coordonnées d'un PV uniquement. Le code historique de la commande
+// reste intact, y compris si le répertoire utilise un autre code pour le même nom.
+function recetteSiteCoordinates(sites,original){
+ const initial={...original},code=normalize(initial.code),name=normalize(initial.name);
+ const all=(Array.isArray(sites)?sites:[]).filter(s=>s&&normalize(s.name));
+ const byCode=code?all.filter(s=>normalize(s.code)===code):[];
+ const byName=name?all.filter(s=>normalize(s.name)===name):[];
+ const both=byCode.filter(s=>name&&normalize(s.name)===name);
+ let match=null,method='',issue='';
+ if(both.length===1){match=both[0];method='code-name';}
+ else if(both.length>1){issue='ambiguous';}
+ else if(byCode.length===1){
+  if(byName.length){issue='conflict';}
+  else {match=byCode[0];method='code';}
+ }
+ else if(byCode.length>1){issue='ambiguous';}
+ else if(byName.length===1){match=byName[0];method='name';}
+ else if(byName.length>1){issue='ambiguous';}
+ else issue='missing';
+ if(!match)return {site:initial,changed:[],method,issue,match:null};
+ const codeMismatch=!!code&&normalize(match.code)!==code;
+ const nameMismatch=!!name&&normalize(match.name)!==name;
+ // Ne jamais compléter un bloc d'adresse partiellement saisi si un champ
+ // physique non vide contredit le répertoire : choix manuel requis.
+ if(['address','cp','city'].some(k=>normalize(initial[k])&&normalize(match[k])&&normalize(initial[k])!==normalize(match[k])))
+  return {site:initial,changed:[],method,issue:'address-conflict',match,codeMismatch,nameMismatch};
+ const site={...initial},changed=[];
+ const fields=['code','name','address','cp','city','tel','fax'];
+ if(!codeMismatch&&!nameMismatch)fields.push('demandeur','directeur');
+ for(const k of fields){
+  if(!normalize(site[k])&&normalize(match[k])){site[k]=match[k];changed.push(k);}
+ }
+ // Une correspondance par nom avec un code différent n'est PAS une sélection
+ // du code de catalogue. Ne pas remplacer le code source ni l'identifiant local.
+ if(!codeMismatch&&!nameMismatch&&!site.id&&match.id){site.id=match.id;}
+ return {site,changed,method,issue:'',match,codeMismatch,nameMismatch};
+}
+
 const strictModel=s=>normalize(s).replace(/[\s\-_]+/g,'');
 function stockAge(value,asei,date1904){
  if(value?.type==='n'){let n=Number(value.value);if(n>20000&&n<100000)return Date.UTC(date1904?1904:1899,date1904?0:11,date1904?1:30)+n*86400000;}
@@ -537,6 +576,6 @@ async function recetteLines(raw,keys){
  add(sheet,E('autoFilter',{ref:'A2:R'+(selected.length+2)}));z.set('xl/worksheets/sheet1.xml',decl+xml({elements:[sheet]}));return z.pack();
 }
 
-const api={recetteAddresses,recetteCatalog,recetteStock,recetteOutstanding,recetteCheckExisting,recettePlan,recetteReserve,recetteCommand,recetteLines,pickBatch,candidates,strictModel,generalRead,generalFind,generalSite,generalExit,generalLineExport,aseiKey,dateDisplay,cableDefaults,cableKey,cableLength,cableQuantity,cableAdd,cableExport,Zip,Book,defaults,normalize,pairs,colstr,colnum,planImport,execute,crc,stockRead,stockIds,stockValidate,stockExport};
+const api={recetteAddresses,recetteCatalog,recetteSiteCoordinates,recetteStock,recetteOutstanding,recetteCheckExisting,recettePlan,recetteReserve,recetteCommand,recetteLines,pickBatch,candidates,strictModel,generalRead,generalFind,generalSite,generalExit,generalLineExport,aseiKey,dateDisplay,cableDefaults,cableKey,cableLength,cableQuantity,cableAdd,cableExport,Zip,Book,defaults,normalize,pairs,colstr,colnum,planImport,execute,crc,stockRead,stockIds,stockValidate,stockExport};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else g.ASEIEngine=api
 })(typeof globalThis!=='undefined'?globalThis:this);

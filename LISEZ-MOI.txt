@@ -1,13 +1,13 @@
-PV RECETTE & LOCATION ASEI — V1.0.5 TEST
+PV RECETTE & LOCATION ASEI — V1.0.7 DÉFINITIVE
 =====================================
 Version indépendante des PV Déploiement et Entrées de stock. Données locales.
 
-MISE À JOUR DE V1.0.3 DÉFINITIVE
+MISE À JOUR DE V1.0.7 TEST (OU VERSION ANTÉRIEURE)
 - Garder le dépôt GitHub existant et remplacer les fichiers sources.
 - Attendre la publication GitHub Pages et actualiser la PWA (fermer et rouvrir au besoin).
-- Vérifier V1.0.5 TEST. Ne pas supprimer les données de navigation ni désinstaller.
+- Vérifier V1.0.7 DÉFINITIVE. Ne pas supprimer les données de navigation ni désinstaller.
 - Reprendre la demande existante et tester son aperçu PDF.
-- Pour Android, compiler les nouvelles sources et installer par-dessus V1.0.3 DÉFINITIVE
+- Pour Android, compiler les nouvelles sources et installer par-dessus la version précédente
   avec la même signature de compilation ; sauvegarder avant toute mise à jour.
 
 PREMIÈRE INSTALLATION PWA (Windows / Android)
@@ -239,3 +239,81 @@ signatures conservées) est inclus. Aucun changement de la réservation.
    de test seulement), l'export normal, les réservations et sauvegardes.
    Le navigateur, Android, Outlook et l'envoi réel restent à vérifier
    sur les appareils. Aucun message réel envoyé pendant le développement.
+
+
+CORRECTIF V1.0.6 TEST — OUTLOOK WEB ET COPIE DES CHAMPS
+=====================================================
+- Encodage de chaque champ du lien Outlook par encodeURIComponent
+  (espaces en %20 au lieu de +). Les vrais signes +, accents, caractères
+  spéciaux et sauts de ligne sont conservés.
+- Dans « Vérifier le mail client », quatre boutons permettent de copier
+  À, Cc, objet et message séparément et seulement sur demande.
+  Les champs sont sélectionnables si le presse-papiers est indisponible.
+  Sur Android, le contenu copié est signalé comme sensible.
+- Le texte d'Outlook et sa signature automatique peuvent être modifiés
+  dans le brouillon final. Vérifier À, Cc, objet, message et PDF.
+- IMPORTANT : si Exchange Online refuse l'accès avec un message de
+  stratégie de sécurité SPIE, l'application ne peut pas lever ce blocage.
+  Utiliser un appareil et un accès autorisés par SPIE, ou contacter le
+  support informatique. Ne pas transférer vers une messagerie personnelle.
+- Le partage PDF Android, l'export local, le répertoire, les sauvegardes,
+  les signatures et les réservations précédents restent disponibles.
+- TEST sur PC : ouvrir Outlook Web avec un destinataire de test ;
+  vérifier l'absence de + parasites, les destinataires et la Cc.
+  Sur Nothing : vérifier les boutons de copie et l'export du PDF ;
+  utiliser uniquement la messagerie autorisée si Exchange est bloqué.
+  Aucun mail envoyé dans les tests simulés. L'APK reste à compiler.
+
+
+V1.0.7 — COORDONNÉES DU PV ET OUTLOOK SUR ANDROID
+=============================================================
+1. PV de recette > rechercher une commande dans le classeur général.
+   L'adresse, le code postal, la ville et le téléphone sont complétés à
+   partir du répertoire local. Les coordonnées déjà renseignées ne sont
+   pas écrasées. L'application cherche d'abord par code et nom exact,
+   puis par code unique ; si le code est absent du répertoire, elle peut
+   utiliser un nom exact et unique. En cas de discordance, un avertissement
+   invite à contrôler l'établissement ; aucun code non vide de la
+   commande n'est modifié. Exemple testé : EI-26-014 (EI dans le stock,
+   IE dans le répertoire). Les antennes et les correspondances ambiguës
+   ne sont jamais choisies au hasard ; en cas de doute, sélectionner le
+   bon établissement manuellement. Un bloc d'adresse saisi et en conflit
+   avec le répertoire n'est pas complété automatiquement.
+2. Le même mécanisme complète les champs manquants d'un PV brouillon
+   déjà enregistré lorsqu'on recherche sa commande ou qu'on le rouvre
+   par la liste. Une demande de location locale source peut aussi servir.
+   Un PV contenant une signature reste intact à l'ouverture. Si tu
+   choisis explicitement « Compléter les coordonnées » sur un PV signé,
+   une confirmation explique que les signatures devront être refaites ;
+   si tu confirmes, il redevient brouillon. Annuler préserve le PV signé.
+   La recherche ne modifie ni le classeur de stock ni la demande source.
+   Les coordonnées proviennent uniquement des fichiers importés, dont
+   « pv recette et demande loc.xlsx » et « adresse et tel etab.xlsx ».
+3. APK Android : dans les deux documents, après avoir enregistré le PDF
+   client, le bouton « Ouvrir Outlook Web dans Chrome » lance Chrome
+   explicitement, comme PV Déploiement. La PWA continue d'utiliser son
+   navigateur. Les boutons Copier et le correctif des + restent présents.
+   Vérifier les destinataires, la Cc et joindre manuellement le PDF.
+   Cet accès reste soumis à la politique SPIE : si Chrome affiche aussi
+   un refus, utiliser un accès professionnel autorisé ou contacter le
+   support. Aucun message envoyé automatiquement.
+4. TEST : rechercher EI-26-014 et une commande sous un code comportant
+   plusieurs antennes ; rouvrir un brouillon ; vérifier qu'un PV signé
+   n'est pas modifié sans confirmation. Tester les mails sur PC et
+   l'ouverture de Chrome sur Nothing. Les tests de données, du parcours
+   simulé, des réservations et des deux PDF signés sont réussis. APK à
+   compiler et contrôles sur appareils après installation à réaliser.
+
+
+PUBLICATION V1.0.7 DÉFINITIVE
+===========================
+Validation utilisateur de la V1.0.7 TEST, puis accord pour la version
+définitive. Les fichiers fonctionnels (JavaScript, rendu PDF, sauvegardes,
+réservations, code Android et manifestes) sont conservés à l'identique.
+Seuls le libellé de version, le cache PWA, les informations de version
+Android (versionName 1.0.7, versionCode 10) et la documentation changent.
+L'APK définitif doit être compilé sur le PC de l'utilisateur.
+Les tests de la version TEST restent la référence.
+Avant mise à jour : sauvegarder les données, puis installer par-dessus
+l'ancienne version, sans désinstaller ni effacer les données.
+Les archives TEST précédentes sont conservées comme solution de secours.

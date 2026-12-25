@@ -63,8 +63,11 @@ function draft(kind,d,to,cc=DEFAULT_CC){
  return {to:recipients,cc:parseRecipients(cc,false).filter(e=>!keys.has(e.toLowerCase())),subject:label+' – '+order,body:'Bonjour,\n\nVeuillez trouver en pièce jointe '+(kind==='pv'?'le PV de recette':'la fiche de demande de location')+' concernant la commande '+order+'.\n\nCordialement,\nXavier'};
 }
 function outlookUrl(d){
- const params=new URLSearchParams({to:d.to.join(';'),cc:d.cc.join(';'),subject:d.subject,body:d.body});
- return 'https://outlook.office.com/mail/deeplink/compose?'+params.toString();
+ // Outlook Web peut afficher littéralement les espaces encodés en « + » par URLSearchParams.
+ // Utiliser l'encodage URI (%20) pour chaque valeur, y compris les délimiteurs et les accents.
+ const fields={to:d.to.join(';'),cc:d.cc.join(';'),subject:d.subject,body:d.body};
+ const query=Object.entries(fields).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+ return 'https://outlook.office.com/mail/deeplink/compose?'+query;
 }
 const api={DEFAULT_CC,MAX,validEmail,parseRecipients,cleanDirectory,readDirectory,search,draft,outlookUrl};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else g.RecetteClientMail=api;
