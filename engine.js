@@ -455,29 +455,71 @@ function pickBatch(list,qty){
  for(let start of list){if(!map.has(start.key))continue;const seq=[];for(let i=0;i<qty;i++){const k=String(BigInt(start.key)+BigInt(i));if(!map.has(k))break;seq.push(map.get(k));}if(seq.length===qty)return seq;}
  return list.slice(0,qty);
 }
-function recettePlan(g,lines){
- const stock=recetteStock(g),used=new Set(),merged=new Map();let groups=[];
- for(const line of lines){if(!line.reserve)continue;let qty=Number(line.qty);if(!Number.isSafeInteger(qty)||qty<1||qty>5000)fail('Quantité invalide.');const model=strictModel(line.model);if(!model)fail('Modèle de stock obligatoire pour '+line.designation);if(!merged.has(model))merged.set(model,{...line,qty:0});merged.get(model).qty+=qty;}
- for(const line of merged.values()){let qty=line.qty;let pool=candidates(stock,line,used),selected=pickBatch(pool,qty);selected.forEach(x=>used.add(x.key));groups.push({id:line.id,designation:line.designation,model:line.model,qty,selected,pool,missing:qty-selected.length});}
- return groups;
-}
-async function recetteReserve(raw,code,order,groups){
- const g=await generalRead(raw),site=generalSite(g,code),stock=recetteStock(g),used=new Set(),ids=[];
- if(!groups.length)fail('Aucun matériel à réserver.');
- if(!String(order).trim()||String(order).length>100)fail('Numéro de commande requis.');
- if(stock.some(x=>normalize(x.order)===normalize(order)))fail('Cette commande existe déjà dans le classeur : utilise la recherche par commande, sans recréer une réservation.');
- for(const group of groups){
-  if(group.selected.length!==Number(group.qty))fail('Stock insuffisant : aucune réservation effectuée.');
-  for(const item of group.selected){let x=stock.find(a=>a.key===aseiKey(item.asei));if(!x||!x.free||used.has(x.key)||strictModel(x.model)!==strictModel(group.model))fail('Stock modifié ou sélection non valide : '+item.asei);used.add(x.key);ids.push(x);}
+// Totaux demandés et reliquat par modèle. Les réservations déjà confirmées
+// restent immuables et ne peuvent jamais être comptées deux fois.
+function recetteOutstanding(lines,existing=[]){
+ const merged=new Map(),seen=new Set();
+ for(const line of lines){if(!line.reserve)continue;const qty=Number(line.qty),model=strictModel(line.model);
+  if(!Number.isSafeInteger(qty)||qty<1||qty>5000)fail('Quantité invalide.');
+  if(!model)fail('Modèle de stock obligatoire pour '+line.designation);
+  if(!merged.has(model))merged.set(model,{id:line.id,designation:line.designation,model:line.model,requested:0,already:0});
+  merged.get(model).requested+=qty;
+  if(merged.get(model).requested>5000)fail('Quantité maximale par modèle : 5 000.');
  }
+ for(const x of existing){const key=aseiKey(x.asei),group=merged.get(strictModel(x.model));if(!key||seen.has(key)||!group)fail('Réservation précédente incohérente. Vérifie le classeur et la demande.');
+  seen.add(key);group.already++;if(group.already>group.requested)fail('Quantité déjà réservée supérieure à la demande.');
+ }
+ return [...merged.values()].map(g=>({...g,qty:g.requested-g.already}));
+}
+function recetteCheckExisting(g,code,order,existing=[]){
+ const site=generalSite(g,code),norm=normalize(order),stock=recetteStock(g);
+ if(!norm||String(order).length>100)fail('Numéro de commande requis.');
+ const known=new Map();
+ for(const r of existing){const k=aseiKey(r.asei);if(!k||known.has(k))fail('Liste des réservations précédentes incohérente.');known.set(k,r);}
+ // Contrôler aussi les lignes dupliquées et celles sans ASEI, non incluses dans recetteStock.
+ const matching=[...g.sheet.rows.keys()].filter(n=>n>=3&&normalize(stringValue(g.sheet.val(n,16)))===norm);
+ if(matching.length!==known.size)fail('Commande déjà présente ou classeur différent de la réservation locale. Importe la dernière copie et vérifie la commande.');
+ for(const n of matching){const key=aseiKey(stringValue(g.sheet.val(n,7))),r=known.get(key),x=stock.find(a=>a.key===key);
+  if(!r||!x||x.row!==n||normalize(x.code)!==normalize(site.code)||strictModel(x.model)!==strictModel(r.model)||(r.serial&&x.serial!==r.serial))fail('Réservation existante différente du classeur : '+key);
+ }
+ return site;
+}
+function recettePlan(g,lines,context={}){
+ const existing=context.existing||[];
+ if(context.order!==undefined)recetteCheckExisting(g,context.code,context.order,existing);
+ const stock=recetteStock(g),used=new Set();
+ return recetteOutstanding(lines,existing).filter(x=>x.qty>0).map(line=>{
+  const pool=candidates(stock,line,used),selected=pickBatch(pool,Math.min(pool.length,line.qty)||1);
+  selected.forEach(x=>used.add(x.key));return {...line,selected,pool,missing:line.qty-selected.length};
+ });
+}
+async function recetteReserve(raw,code,order,groups,{date,lines,existing=[],allowPartial=false}={}){
+ const g=await generalRead(raw),site=recetteCheckExisting(g,code,order,existing),stock=recetteStock(g),used=new Set(),ids=[];
+ if(!Array.isArray(groups)||!groups.length)fail('Aucun matériel à réserver.');
+ if(!date)fail('Date de réservation obligatoire.');
+ const excelDate=stockDate(date,g.book.date1904);
+ if(!lines)fail('Demande de référence absente.');
+ const pending=recetteOutstanding(lines,existing).filter(x=>x.qty>0),byModel=new Map(pending.map(x=>[strictModel(x.model),x])),seenModels=new Set();
+ if(groups.length!==pending.length)fail('Aperçu de réservation incomplet. Actualise-le.');
+ let missing=0;
+ for(const group of groups){
+  const key=strictModel(group.model),expected=byModel.get(key);
+  if(!expected||seenModels.has(key)||Number(group.qty)!==expected.qty||!Array.isArray(group.selected)||group.selected.length>expected.qty)fail('Quantité ou modèle de réservation modifié. Actualise l’aperçu.');
+  seenModels.add(key);
+  const gap=expected.qty-group.selected.length;missing+=gap;
+  if(gap&&!allowPartial)fail('Stock insuffisant : confirme explicitement la réservation partielle.');
+  for(const item of group.selected){let x=stock.find(a=>a.key===aseiKey(item.asei));if(!x||!x.free||used.has(x.key)||strictModel(x.model)!==key)fail('Stock modifié ou sélection non valide : '+item.asei);used.add(x.key);ids.push(x);}
+ }
+ if(!ids.length)fail('Aucun matériel disponible : aucune réservation effectuée.');
  const s=g.sheet;
  for(const x of ids){const n=x.row,cell=c=>s.cell(n,c);
-  for(const [c,val] of Object.entries({9:strVal(site.code),10:strVal(site.site),12:strVal(site.ad),16:strVal(String(order).trim())}))put(cell(Number(c)),val);
+  for(const [c,val] of Object.entries({9:strVal(site.code),10:strVal(site.site),11:excelDate,12:strVal(site.ad),16:strVal(String(order).trim())}))put(cell(Number(c)),val);
+  await dateStyle(g.book,cell(11));
   const machine=stringValue(s.val(n,13)),asei=stringValue(s.val(n,7));if(!nonempty(s.val(n,14)))formula(cell(14),'G'+n,asei);
   if(machine&&site.ad){const o=cell(15),f=child(o,'f');if(!f||/^CONCATENATE\(/i.test(txt(f)))formula(o,'CONCATENATE(L'+n+',M'+n+',N'+n+')',site.ad+machine+asei);}
  }
  s.finalize();g.book.storeSheet(g.name);invalidateCalc(g.book);
- return {bytes:await g.book.z.pack(),ids:ids.map(x=>x.asei),site:site.site};
+ return {bytes:await g.book.z.pack(),ids:ids.map(x=>x.asei),site:site.site,missing,date};
 }
 function recetteCommand(g,order){if(!String(order).trim())return [];return recetteStock(g).filter(x=>normalize(x.order)===normalize(order));}
 // Export A:R de la seule sélection : nouveau classeur sans les autres onglets ni données.
@@ -495,6 +537,6 @@ async function recetteLines(raw,keys){
  add(sheet,E('autoFilter',{ref:'A2:R'+(selected.length+2)}));z.set('xl/worksheets/sheet1.xml',decl+xml({elements:[sheet]}));return z.pack();
 }
 
-const api={recetteAddresses,recetteCatalog,recetteStock,recettePlan,recetteReserve,recetteCommand,recetteLines,pickBatch,candidates,strictModel,generalRead,generalFind,generalSite,generalExit,generalLineExport,aseiKey,dateDisplay,cableDefaults,cableKey,cableLength,cableQuantity,cableAdd,cableExport,Zip,Book,defaults,normalize,pairs,colstr,colnum,planImport,execute,crc,stockRead,stockIds,stockValidate,stockExport};
+const api={recetteAddresses,recetteCatalog,recetteStock,recetteOutstanding,recetteCheckExisting,recettePlan,recetteReserve,recetteCommand,recetteLines,pickBatch,candidates,strictModel,generalRead,generalFind,generalSite,generalExit,generalLineExport,aseiKey,dateDisplay,cableDefaults,cableKey,cableLength,cableQuantity,cableAdd,cableExport,Zip,Book,defaults,normalize,pairs,colstr,colnum,planImport,execute,crc,stockRead,stockIds,stockValidate,stockExport};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else g.ASEIEngine=api
 })(typeof globalThis!=='undefined'?globalThis:this);
