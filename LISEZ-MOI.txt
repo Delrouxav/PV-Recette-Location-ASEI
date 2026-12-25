@@ -1,0 +1,105 @@
+PV RECETTE & LOCATION ASEI — V1.0 TEST
+=====================================
+Version indépendante des PV Déploiement et Entrées de stock. Données locales.
+
+INSTALLATION PWA (Windows / Android)
+1. Créer un nouveau dépôt GitHub distinct, par exemple PV-Recette-Location-ASEI.
+2. Décompresser cette archive. Mettre les fichiers directement à la racine du dépôt (index.html).
+3. Activer GitHub Pages comme pour les autres applications, ouvrir la nouvelle URL HTTPS.
+4. Installer via Chrome ou Vivaldi. L'identifiant PWA est distinct.
+5. Pour Android, l'archive Android est un projet Android Studio distinct.
+
+IMPORTANT : pas de fichiers Excel professionnels, PDF clients ou signatures dans GitHub.
+Les archives sources contiennent uniquement le code et les logos. Les classeurs et données
+sont chargés par toi depuis ton appareil et restent en local. Pas de Supabase ni de kDrive.
+Utilise des copies de test et fais une sauvegarde avant le premier essai.
+Ne travaille jamais simultanément sur plusieurs copies du classeur général.
+
+PREMIER DÉMARRAGE
+Dans Fichiers et sauvegardes :
+- Importer « pv recette et demande loc.xlsx » (catalogues, prestations, répertoire).
+- Facultatif : importer « adresse et tel etab.xlsx » pour actualiser les adresses.
+  La mise à jour est proposée par code + nom, sans supprimer les contacts ou anciens sites.
+- Importer la dernière version de « Gestion Entrée STOCK ASEI_2026 gene.xlsx ».
+  Onglet Gestion Entrée (espaces tolérés) et Etab ; colonnes A à R.
+- Choisir le dossier local des exports. Sur Android PWA certains navigateurs peuvent demander
+  de réautoriser le dossier ; utiliser l'enregistrement manuel si nécessaire.
+- Contrôler les prix et les références dans Catalogues. Les tarifs non renseignés ne sont pas
+  assimilés à zéro. LOG2/LOG3 et prix UC-P2 divergent selon les fichiers : confirmer avec le catalogue en vigueur.
+- Les prestations complexes insérées comme images dans le fichier Excel ne sont pas déchiffrées
+  automatiquement : compléter leurs intitulés et tarifs manuellement dans le catalogue.
+- Compléter directeur, demandeur et fax en fonction de l'établissement.
+  L'annuaire Internet ASEI n'a pas été comparé intégralement ni importé dans cette version.
+
+DEMANDE DE LOCATION
+Créer une demande, saisir la référence SPIE, sélectionner l'établissement/antenne, date,
+nature de la demande, besoin, matériels, logiciels, prestations. Le bouton de proposition
+des licences reprend les lignes du catalogue pour le nombre d'ordinateurs et portables.
+Contrôler les quantités. Les licences restent modifiables (aucun ajout obligatoire).
+Prix unitaires HT trimestriels et quantités : calculs HT et TTC à 20 %, financement 48 mois.
+Aperçu A4 puis enregistrer le PDF. Les logos, titres, tableaux, cadre budgétaire et zone de
+signature reprennent les modèles. Pas de statut de suivi interne dans le PDF.
+Le PDF est une reconstruction visuelle à partir du modèle, pas le fichier original rempli.
+En cas de contenu trop long, l'application bloque le PDF plutôt que le tronquer.
+
+RÉSERVATION
+Cocher « Demande validée (interne) ». Vérifier l'aperçu et confirmer.
+Critères : modèle de stock exact, numéro ASEI unique, code établissement valide absent,
+pas de référence de commande ni de date de sortie, code vide ou marqueur Stock.
+Les codes non reconnus (hors marqueur Stock) sont exclus par prudence.
+Pour les modèles identiques, priorité à un lot ASEI consécutif ; ensuite ancienneté
+(date d'entrée si toutes fiables, sinon ordre croissant ASEI). Sélection modifiable.
+Une quantité insuffisante bloque toute la validation (aucune réservation partielle).
+Le code et nom établissement proviennent de l'onglet Etab du classeur général.
+Inscription I, J, L (AD), P (commande). K (date sortie) reste vide.
+Les formules N/O sont conservées/complétées comme dans Entrées de stock.
+L'original n'est jamais écrasé : nouvelle copie locale puis export XLSX.
+Si l'export est annulé, la réservation reste conservée dans la copie locale :
+utiliser « Exporter le classeur actuel ». Contrôler avant de reprendre dans une autre app.
+Les 4 autres onglets restent inchangés. Ne réimporte pas une ancienne copie.
+La validation et réservation sont verrouillées : pas d'annulation automatique dans V1.0.
+Pour corriger une réservation confirmée, traiter la situation dans le classeur de travail
+conformément à tes procédures et conserver la sauvegarde ; ne pas relancer une réservation.
+« Exporter les lignes réservées » produit un fichier Excel distinct A:R.
+« Préparer le mail » adresse xavier.delpratrouan@spie.com ; vérifier la liste et joindre
+manuellement le fichier Excel avant d'envoyer. Aucun envoi automatique.
+
+PV DE RECETTE
+Rechercher une commande dans le classeur ou utiliser la demande validée.
+Le matériel est regroupé par modèle avec les quantités, logiciels/prestations de la demande
+si elle est enregistrée. Vérifier ce qui est réellement installé (une réservation n'est
+pas une sortie). Le PV n'affiche aucun tarif ni maintenance, comme demandé.
+Deux signatures tactiles (intervenant SPIE et direction de l'établissement).
+Toute modification de contenu invalide les signatures existantes.
+PDF A4 : aperçu, contrôle, export. Les champs libres restent modifiables avant signature.
+
+SAUVEGARDES
+Sauvegarde chiffrée AES-GCM, clé PBKDF2 ; mot de passe de 12 caractères minimum.
+Inclus catalogues, adresses, demandes, PV, signatures et copie de stock.
+Ne perds pas le mot de passe. Restauration remplace les données locales après confirmation.
+Maintenir une copie test et les fichiers sources originaux.
+
+CHECKLIST TEST AVANT DÉFINITIVE
+01. Import catalogue : 23 matériels, 5 logiciels, 104 sites (fichier fourni).
+02. Import adresse séparée + contrôle du code partagé par plusieurs antennes.
+03. Import général : 412 lignes ASEI uniques et 29 libres dans la copie fournie.
+04. Créer une commande TEST distincte, ex. AA-27-TEST ; portable modèle PC16250 VPRO.
+05. Ajouter quantité 3, proposer licences, prestations et vérifier HT/TTC.
+06. Générer demande de location PDF A4 et comparer visuellement au modèle.
+07. Cocher demande validée : contrôler 3 numéros ASEI consécutifs.
+08. Confirmer réservation sur une copie de TEST ; contrôler I/J/L/P et K laissée vide.
+09. Vérifier que les autres onglets n'ont pas changé, l'original est intact.
+10. Vérifier impossibilité de réserver les mêmes matériels ou une quantité absente.
+11. Excel des lignes réservées A:R ; mail à Xavier, joindre manuellement, ne pas envoyer
+    de mail professionnel lors d'un test sans autorisation.
+12. Créer PV par commande, contrôler groupement quantités, deux signatures de TEST.
+13. Générer PDF PV A4 sans prix ni maintenance.
+14. Fermeture/réouverture : données, dossier (ou réautorisation), reprise de la copie.
+15. Sauvegarde chiffrée, test de restauration et mot de passe incorrect.
+16. Tester Chrome/Vivaldi PWA puis Android APK. Ne pas mettre les données réelles dans GitHub.
+
+Contrôles effectués ici : moteur Excel sur copies des deux classeurs, catalogue/adresses,
+sélection lots et refus doublons/manque, export réouvert et 4 autres onglets inchangés,
+calculs et 2 PDF A4 générés, contrôle visuel des deux pages, syntaxe JavaScript.
+Pas de validation interactive Chrome/Vivaldi ni compilation ou essai Android dans cet
+environnement sans navigateur exécutable/SDK Android. Version TEST à valider sur tes appareils.
