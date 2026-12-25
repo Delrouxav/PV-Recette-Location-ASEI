@@ -1,11 +1,11 @@
-PV RECETTE & LOCATION ASEI — V1.0.3 TEST
+PV RECETTE & LOCATION ASEI — V1.0.3 DÉFINITIVE
 =====================================
 Version indépendante des PV Déploiement et Entrées de stock. Données locales.
 
 MISE À JOUR DE V1.0 / V1.0.1 / V1.0.2 TEST
 - Garder le dépôt GitHub existant et remplacer les fichiers sources.
 - Attendre la publication GitHub Pages et actualiser la PWA (fermer et rouvrir au besoin).
-- Vérifier V1.0.3 TEST. Ne pas supprimer les données de navigation ni désinstaller.
+- Vérifier V1.0.3 DÉFINITIVE. Ne pas supprimer les données de navigation ni désinstaller.
 - Reprendre la demande existante et tester son aperçu PDF.
 - Pour Android, compiler les nouvelles sources et installer par-dessus V1.0 / V1.0.1 / V1.0.2 TEST
   avec la même signature de compilation ; sauvegarder avant toute mise à jour.
@@ -127,7 +127,7 @@ Inclus catalogues, adresses, demandes, PV, signatures et copie de stock.
 Ne perds pas le mot de passe. Restauration remplace les données locales après confirmation.
 Maintenir une copie test et les fichiers sources originaux.
 
-CHECKLIST TEST AVANT DÉFINITIVE
+CHECKLIST DE NON-RÉGRESSION
 01. Import catalogue : 23 matériels, 5 logiciels, 104 sites (fichier fourni).
 02. Import adresse séparée + contrôle du code partagé par plusieurs antennes.
 03. Import général : 412 lignes ASEI uniques et 29 libres dans la copie fournie.
@@ -165,3 +165,10 @@ conservation des signatures, mots de passe erronés, fichier altéré, ouverture
 doublon, protection réservations anciennes et séparation des dossiers (simulation).
 Pas de validation interactive Chrome/Vivaldi ni compilation ou essai Android dans cet
 environnement sans navigateur exécutable/SDK Android. Version TEST à valider sur tes appareils.
+
+PASSAGE EN DÉFINITIVE — 25/12/2026
+Les essais PC et Nothing de la V1.0.3 TEST, dont le correctif Gradle Android,
+ont été confirmés par Xavier. Les fonctions sont conservées sans modification.
+Seuls les libellés, le cache PWA et les métadonnées Android évoluent.
+Conserver le TEST corrigé et sauvegarder les données avant la mise à jour.
+Recompiler l’APK définitive avec la même signature ; vérifier après installation.
