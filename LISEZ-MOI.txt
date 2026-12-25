@@ -1,13 +1,13 @@
-PV RECETTE & LOCATION ASEI — V1.0.3 DÉFINITIVE
+PV RECETTE & LOCATION ASEI — V1.0.5 TEST
 =====================================
 Version indépendante des PV Déploiement et Entrées de stock. Données locales.
 
-MISE À JOUR DE V1.0 / V1.0.1 / V1.0.2 TEST
+MISE À JOUR DE V1.0.3 DÉFINITIVE
 - Garder le dépôt GitHub existant et remplacer les fichiers sources.
 - Attendre la publication GitHub Pages et actualiser la PWA (fermer et rouvrir au besoin).
-- Vérifier V1.0.3 DÉFINITIVE. Ne pas supprimer les données de navigation ni désinstaller.
+- Vérifier V1.0.5 TEST. Ne pas supprimer les données de navigation ni désinstaller.
 - Reprendre la demande existante et tester son aperçu PDF.
-- Pour Android, compiler les nouvelles sources et installer par-dessus V1.0 / V1.0.1 / V1.0.2 TEST
+- Pour Android, compiler les nouvelles sources et installer par-dessus V1.0.3 DÉFINITIVE
   avec la même signature de compilation ; sauvegarder avant toute mise à jour.
 
 PREMIÈRE INSTALLATION PWA (Windows / Android)
@@ -172,3 +172,70 @@ ont été confirmés par Xavier. Les fonctions sont conservées sans modificatio
 Seuls les libellés, le cache PWA et les métadonnées Android évoluent.
 Conserver le TEST corrigé et sauvegarder les données avant la mise à jour.
 Recompiler l’APK définitive avec la même signature ; vérifier après installation.
+
+CORRECTIF V1.0.4 TEST — 25/12/2026
+Sur Android, les deux PDF pouvaient être bloqués par « Tainted canvases may not be
+exported » lors du dessin des logos depuis file://. Les mêmes JPEG (octets inchangés)
+sont désormais intégrés en data URI dans le moteur PDF commun. Les signatures PNG
+déjà enregistrées sont relues sans modification. Une image illisible ou interdite
+bloque l'export en français plutôt que de produire un PDF incomplet. Les paramètres
+de sécurité du WebView ne sont pas modifiés. Le format .bak / .aseibak, les dossiers,
+les données et l'identité des deux applications restent identiques.
+Android : versionCode 6, versionName 1.0.4-test, même package, BOM Kotlin conservé.
+Installer par-dessus V1.0.3 DÉFINITIVE, même signature ; faire une sauvegarde au préalable.
+Tests sur Nothing : ouvrir un PV déjà signé et une demande déjà signée, aperçu et
+export direct PDF pour chacun, rouvrir les PDF (logos et signatures présents), puis
+enregistrer/rouvrir le .bak individuel et vérifier la sauvegarde complète.
+Ne pas effacer de signature ni désinstaller l'application. PWA : même dépôt GitHub,
+actualiser et vérifier V1.0.4 TEST ; refaire les mêmes contrôles.
+
+Résultats locaux du correctif : simulation de la restriction canvas sur les images
+file:// : ancienne version bloquée, nouvelle version exportable pour PV signé et
+demande signée ; comparaison pixel à pixel identique avec le rendu antérieur.
+Moteur canvas : PDF simples et multipages (jusqu'à 8 pages), signatures PNG,
+logos JPEG identiques, tarifs manquants et contrôle des images invalides OK.
+Le défaut réel Android reste à vérifier sur Nothing. Aucun APK compilé ici.
+
+
+ÉVOLUTION V1.0.5 TEST — MAIL CLIENT
+=================================
+Le correctif PDF de V1.0.4 TEST (logos intégrés pour WebView Android,
+signatures conservées) est inclus. Aucun changement de la réservation.
+1. Fichiers et sauvegardes > Répertoire des clients (e-mails) :
+   choisir utili.xlsx, puis confirmer l'import. L'onglet est reconnu par
+   ses en-têtes (A Identifiant, B Nom de famille, C Prénom, D E-mails).
+   Le fichier n'est jamais modifié ; aucune adresse réelle n'est intégrée
+   aux sources. Une nouvelle importation remplace seulement ce répertoire.
+   Une recherche par nom, prénom ou adresse permet de sélectionner un
+   ou plusieurs destinataires ; sans répertoire, saisie manuelle possible.
+   Aucune association automatique au code établissement : la colonne
+   n'existe pas dans ce fichier.
+2. Dans le PV de recette OU la demande de location : Document PDF >
+   Envoyer au client. Choisis les adresses (jusqu'à 20 par champ),
+   vérifie la copie à xavier.delpratrouan@spie.com (modifiable),
+   puis Préparer le PDF et le mail. Objet : type du document + commande.
+   Confirme les destinataires et le texte du message.
+3. PC / PWA : Enregistrer le PDF à joindre, puis Ouvrir Outlook Web.
+   Vérifier le fichier enregistré et l'ajouter MANUELLEMENT en pièce
+   jointe. Contrôler le brouillon, puis envoyer toi-même.
+4. APK Android : possibilité de partager le PDF avec une messagerie
+   Android (fichier PDF temporaire, accès en lecture au fichier partagé).
+   L'application destinataire peut ignorer certaines informations :
+   vérifier les adresses, la copie, l'objet, le texte et la pièce jointe.
+   Si tu utilises Outlook Web, employer le parcours manuel de l'étape 3.
+   Les fichiers temporaires de partage sont dans le cache privé de
+   l'application ; les anciens fichiers sont nettoyés au prochain partage.
+5. Le PDF client ne contient pas les données internes de réservation ni
+   les numéros ASEI. Le répertoire est mémorisé localement et inclus dans
+   la sauvegarde complète chiffrée .aseibak ; PAS dans le .bak individuel.
+   Oublier le répertoire le retire des données de travail futures,
+   mais pas des anciennes sauvegardes. Aucun envoi automatique ni statut
+   « Envoyée » automatique. Le bouton de marquage manuel existant reste.
+6. TEST : sauvegarder la version en cours, publier les fichiers PWA
+   dans le dépôt existant et compiler le projet Android complet.
+   Ne pas désinstaller l'application ni vider les données.
+   Contrôler les deux documents signés, l'import du répertoire, la
+   recherche multi-destinataires, le mail et le PDF joint (destinataire
+   de test seulement), l'export normal, les réservations et sauvegardes.
+   Le navigateur, Android, Outlook et l'envoi réel restent à vérifier
+   sur les appareils. Aucun message réel envoyé pendant le développement.
